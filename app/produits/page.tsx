@@ -6,7 +6,7 @@ import { categories } from '@/lib/data'
 import { Badge } from '@/components/ui/Badge'
 import { AnimateIn } from '@/components/layout/AnimateIn'
 import { Search, SlidersHorizontal, X, Check, Loader2, MapPin, Tag } from 'lucide-react'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, isOutOfStock } from '@/store/useCartStore'
 import { useToast } from '@/components/providers/ToastProvider'
 import { calculateDiscount } from '@/lib/price-utils'
 import { getProductImage } from '@/lib/product-image-utils'
@@ -322,15 +322,20 @@ export default function Produits() {
                         onClick={(e) => {
                           e.preventDefault()
                           const result = addItem(p, getMinQuantity(p.unite))
-                          if (result.alreadyExists) {
+                          if (result.outOfStock) {
+                            showToast('Ce produit est en rupture de stock', 'error')
+                          } else if (result.alreadyExists) {
                             showToast('Produit déjà ajouté au panier', 'info')
                           } else {
                             showToast(`${p.nom} ajouté au panier !`)
                           }
                         }}
-                        className="mt-2 md:mt-4 w-full py-2 md:py-2.5 rounded-xl bg-creme text-vert text-[12px] md:text-[13px] font-medium hover:bg-vert hover:text-white transition-colors"
+                        disabled={isOutOfStock(p)}
+                        className={`mt-2 md:mt-4 w-full py-2 md:py-2.5 rounded-xl text-[12px] md:text-[13px] font-medium transition-colors ${
+                          isOutOfStock(p) ? 'bg-creme-dark text-gris cursor-not-allowed' : 'bg-creme text-vert hover:bg-vert hover:text-white'
+                        }`}
                       >
-                        + Ajouter
+                        {isOutOfStock(p) ? 'Rupture de stock' : '+ Ajouter'}
                       </button>
                     </div>
                   </div>
