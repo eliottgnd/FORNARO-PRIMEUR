@@ -3,6 +3,11 @@ import { persist } from 'zustand/middleware'
 import { calculateDiscount } from '@/lib/price-utils'
 import { getProductImage } from '@/lib/product-image-utils'
 
+/** Un produit est en rupture quand son stock connu est à 0 (ou moins). */
+export function isOutOfStock(product: { stockQuantity?: number | null } | null | undefined): boolean {
+  return typeof product?.stockQuantity === 'number' && product.stockQuantity <= 0
+}
+
 interface CartItem {
   id: string
   productId: string
@@ -14,11 +19,12 @@ interface CartItem {
   unit: string
   imageUrl: string
   availabilities?: string[]
+  stockQuantity?: number
 }
 
 interface CartState {
   items: CartItem[]
-  addItem: (product: any, quantity?: number) => { added: boolean; alreadyExists: boolean }
+  addItem: (product: any, quantity?: number) => { added: boolean; alreadyExists: boolean; outOfStock?: boolean }
   removeItem: (productId: string) => void
   updateQuantity: (productId: string, quantity: number) => void
   clearCart: () => void
@@ -37,7 +43,11 @@ export const useCartStore = create<CartState>()(
 
         if (existingItem) {
           return { added: false, alreadyExists: true }
+        } else if (isOutOfStock(product)) {
+          return { added: false, alreadyExists: false, outOfStock: true }
         } else {
+          const stockQuantity = typeof product.stockQuantity === 'number' ? product.stockQuantity : undefined
+          if (stockQuantity !== undefined) quantity = Math.min(quantity, stockQuantity)
           const { discountedPrice, originalPrice, discountPercent, hasPromotion } = calculateDiscount(product)
           set({
             items: [
@@ -55,6 +65,7 @@ export const useCartStore = create<CartState>()(
                 availabilities: Array.isArray(product.availabilities)
                   ? product.availabilities.map((a: any) => typeof a === 'string' ? a : a?.city).filter(Boolean)
                   : [],
+                stockQuantity,
               },
             ],
           })
@@ -73,7 +84,15 @@ export const useCartStore = create<CartState>()(
         }
         set({
           items: get().items.map((item) =>
-            item.productId === productId ? { ...item, quantity } : item
+            item.productId === productId
+              ? {
+                  ...item,
+                  quantity:
+                    typeof item.stockQuantity === 'number'
+                      ? Math.min(quantity, item.stockQuantity)
+                      : quantity,
+                }
+              : item
           ),
         })
       },

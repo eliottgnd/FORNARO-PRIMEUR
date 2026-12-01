@@ -7,7 +7,7 @@ import { AnimateIn } from '@/components/layout/AnimateIn'
 import { ArrowLeft, ShoppingBasket, Heart, Loader2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useFavoritesStore } from '@/store/useFavoritesStore'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, isOutOfStock } from '@/store/useCartStore'
 import { useSession } from 'next-auth/react'
 import { useToast } from '@/components/providers/ToastProvider'
 import { calculateDiscount } from '@/lib/price-utils'
@@ -115,7 +115,10 @@ export default function FicheProduit() {
       promotions: produit.promotions || [],
     }
     const result = addItem(productForCart, quantite)
-    if (result.alreadyExists) {
+    if (result.outOfStock) {
+      showToast('Ce produit est en rupture de stock', 'error')
+      return
+    } else if (result.alreadyExists) {
       showToast('Produit déjà ajouté au panier', 'info')
     } else {
       showToast(`${produit.name} ajouté au panier !`)
@@ -276,7 +279,7 @@ export default function FicheProduit() {
                 <button
                   onClick={() => {
                     const step = getQuantityStep(produit.unit)
-                    setQuantite(+(quantite + step).toFixed(2))
+                    setQuantite(Math.min(produit.stockQuantity, +(quantite + step).toFixed(2)))
                   }}
                   className="w-7 h-7 rounded-full bg-white border border-creme-dark text-vert font-semibold hover:bg-vert hover:text-white transition-colors grid place-items-center"
                 >
@@ -286,14 +289,21 @@ export default function FicheProduit() {
 
               <button
                 onClick={handleAjouter}
+                disabled={isOutOfStock(produit)}
                 className={`flex-1 flex items-center justify-center gap-2 rounded-2xl py-3 font-semibold text-[13px] md:text-[14px] transition-all ${
-                  ajoute
+                  isOutOfStock(produit)
+                    ? 'bg-creme-dark text-gris cursor-not-allowed'
+                    : ajoute
                     ? 'bg-matcha text-white scale-[0.98]'
                     : 'bg-vert text-white hover:bg-vert-mid'
                 }`}
               >
                 <ShoppingBasket size={16} />
-                {ajoute ? 'Ajouté !' : `Ajouter — ${(discountedPrice * quantite).toFixed(2)}€`}
+                {isOutOfStock(produit)
+                  ? 'Rupture de stock'
+                  : ajoute
+                  ? 'Ajouté !'
+                  : `Ajouter — ${(discountedPrice * quantite).toFixed(2)}€`}
               </button>
 
               <button
@@ -384,15 +394,20 @@ export default function FicheProduit() {
                             promotions: p.promotions || [],
                           }
                           const result = addItem(productForCart, getMinQuantity(p.unit))
-                          if (result.alreadyExists) {
+                          if (result.outOfStock) {
+                            showToast('Ce produit est en rupture de stock', 'error')
+                          } else if (result.alreadyExists) {
                             showToast('Produit déjà ajouté au panier', 'info')
                           } else {
                             showToast(`${p.name} ajouté au panier !`)
                           }
                         }}
-                        className="mt-2 md:mt-3 w-full py-2 rounded-xl bg-creme text-vert text-[12px] font-medium hover:bg-vert hover:text-white transition-colors"
+                        disabled={isOutOfStock(p)}
+                        className={`mt-2 md:mt-3 w-full py-2 rounded-xl text-[12px] font-medium transition-colors ${
+                          isOutOfStock(p) ? 'bg-creme-dark text-gris cursor-not-allowed' : 'bg-creme text-vert hover:bg-vert hover:text-white'
+                        }`}
                       >
-                        + Ajouter
+                        {isOutOfStock(p) ? 'Rupture de stock' : '+ Ajouter'}
                       </button>
                     </div>
                   </div>

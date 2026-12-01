@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react'
 import { AnimateIn } from '@/components/layout/AnimateIn'
 import { Heart, ArrowLeft, Trash2, Loader2, ShoppingBasket } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, isOutOfStock } from '@/store/useCartStore'
 import { useToast } from '@/components/providers/ToastProvider'
 import { calculateDiscount } from '@/lib/price-utils'
 import { getProductImage } from '@/lib/product-image-utils'
@@ -63,7 +63,9 @@ export default function Favoris() {
       promotions: product.promotions || [],
     }
     const result = addItem(productForCart, getMinQuantity(product.unit))
-    if (result.alreadyExists) {
+    if (result.outOfStock) {
+      showToast('Ce produit est en rupture de stock', 'error')
+    } else if (result.alreadyExists) {
       showToast('Produit déjà ajouté au panier', 'info')
     } else {
       showToast(`${product.name} ajouté au panier !`)
@@ -166,9 +168,12 @@ export default function Favoris() {
                   </Link>
                   <button
                     onClick={() => handleAddToCart(product)}
-                    className="mt-2 md:mt-3 w-full py-2 rounded-xl bg-creme text-vert text-[12px] font-medium hover:bg-vert hover:text-white transition-colors"
+                    disabled={isOutOfStock(product)}
+                    className={`mt-2 md:mt-3 w-full py-2 rounded-xl text-[12px] font-medium transition-colors ${
+                      isOutOfStock(product) ? 'bg-creme-dark text-gris cursor-not-allowed' : 'bg-creme text-vert hover:bg-vert hover:text-white'
+                    }`}
                   >
-                    + Ajouter
+                    {isOutOfStock(product) ? 'Rupture de stock' : '+ Ajouter'}
                   </button>
 
                   {/* Remove button */}
