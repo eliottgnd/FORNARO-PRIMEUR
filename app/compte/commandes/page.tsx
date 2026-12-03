@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { AnimateIn } from '@/components/layout/AnimateIn'
+import { isPaid } from '@/lib/orders/status'
 
 export default function Commandes() {
   const [commandes, setCommandes] = useState<any[]>([])
@@ -53,11 +54,11 @@ export default function Commandes() {
                   </div>
                   <div className="flex items-center gap-2 md:gap-4 flex-wrap">
                     <span className={`text-[11px] font-semibold px-2 md:px-3 py-1 rounded-full ${
-                      cmd.paymentStatus === 'payee'
+                      isPaid(cmd.paymentStatus)
                         ? 'bg-green-50 text-green-600'
                         : 'bg-orange-50 text-orange-500'
                     }`}>
-                      {cmd.paymentStatus === 'payee' ? 'Payée' : 'En attente'}
+                      {isPaid(cmd.paymentStatus) ? 'Payée' : cmd.paymentStatus === 'echec' ? 'Échec du paiement' : 'En attente'}
                     </span>
                     <span className={`text-[11px] font-semibold px-2 md:px-3 py-1 rounded-full ${
                       cmd.status === 'terminee'
