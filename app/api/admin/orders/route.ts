@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/auth/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { PAID_STATUSES } from "@/lib/orders/status";
 
 async function checkAdmin() {
   const session = await getServerSession(authOptions);
@@ -20,10 +21,17 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
     const search = searchParams.get("search") || "";
+    // payment : "payee" (défaut), "en-attente", "echec" ou "all"
+    const payment = searchParams.get("payment") || "payee";
+    const paymentWhere =
+      payment === "all" ? undefined
+      : payment === "payee" ? { in: PAID_STATUSES }
+      : payment;
 
     const orders = await prisma.order.findMany({
       where: {
         status: status && status !== "all" ? status : undefined,
+        paymentStatus: paymentWhere,
         OR: search
           ? [
               { id: { contains: search, mode: "insensitive" } },
@@ -42,6 +50,7 @@ export async function GET(req: NextRequest) {
           },
         },
         address: true,
+        deliverySlot: { select: { date: true, label: true } },
         items: {
           include: {
             product: {

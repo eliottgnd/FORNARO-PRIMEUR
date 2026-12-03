@@ -5,6 +5,7 @@ import { AnimateIn } from '@/components/layout/AnimateIn'
 import { ShoppingBag, Users, Package, TrendingUp, Download, Loader2, RefreshCw } from 'lucide-react'
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { useBanniere } from '@/components/layout/BanniereContext'
+import { isPaid } from '@/lib/orders/status'
 
 const COLORS = ['#7a9e7e', '#1e3a28', '#a8c5a0', '#ede6d6']
 
@@ -202,7 +203,7 @@ export default function AdminDashboard() {
       const heure = new Date(cmd.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
       const client = cmd.user?.name || 'Inconnu'
       const statut = cmd.status === 'annulee' ? 'Annulee' : cmd.status === 'terminee' ? 'Terminee' : 'En cours'
-      const paiement = cmd.paymentStatus === 'payee' ? 'Payee' : 'En attente'
+      const paiement = isPaid(cmd.paymentStatus) ? 'Payee' : 'En attente'
       lines.push(cmd.id + ',' + heure + ',' + client + ',' + cmd.total.toFixed(2) + ',' + statut + ',' + paiement)
     })
     lines.push('')

@@ -3,13 +3,14 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { clsx } from 'clsx'
-import { LayoutDashboard, Package, Tag, Users, Truck, LogOut, Menu, X, ShoppingBag, CalendarDays } from 'lucide-react'
+import { LayoutDashboard, Package, Tag, Users, Truck, LogOut, Menu, X, ShoppingBag, CalendarDays, ClipboardList } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 
 const liens = [
   { label: "Vue d'ensemble",      href: '/admin',            icon: LayoutDashboard },
   { label: 'Gestion des stocks',  href: '/admin/stocks',     icon: Package         },
+  { label: 'Récap stocks',        href: '/admin/recap-stocks', icon: ClipboardList },
   { label: 'Commandes',           href: '/admin/commandes',  icon: ShoppingBag     },
   { label: 'Promotions',          href: '/admin/promotions', icon: Tag             },
   { label: 'Clients',             href: '/admin/clients',    icon: Users           },

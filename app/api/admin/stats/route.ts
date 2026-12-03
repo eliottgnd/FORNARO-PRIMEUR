@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/auth/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { PAID_STATUSES } from "@/lib/orders/status";
 
 async function checkAdmin() {
   const session = await getServerSession(authOptions);
@@ -20,13 +21,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const dateParam = searchParams.get("date");
 
-    let orderWhere = {};
+    // Seules les commandes payées comptent (pas les paniers abandonnés au paiement).
+    let orderWhere: Record<string, unknown> = { paymentStatus: { in: PAID_STATUSES } };
     if (dateParam) {
       const start = new Date(dateParam);
       start.setHours(0, 0, 0, 0);
       const end = new Date(dateParam);
       end.setHours(23, 59, 59, 999);
-      orderWhere = { createdAt: { gte: start, lte: end } };
+      orderWhere = { ...orderWhere, createdAt: { gte: start, lte: end } };
     }
 
     const totalRevenue = await prisma.order.aggregate({

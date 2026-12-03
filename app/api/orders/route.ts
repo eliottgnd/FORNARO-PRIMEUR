@@ -82,12 +82,14 @@ export async function POST(req: NextRequest) {
         enabled: true,
       },
       redirect_url: redirectUrl,
+      // SumUp prévient le site à chaque changement de statut, même si le client ferme la page.
+      return_url: `${baseUrl}/api/payments/webhook`,
     })
 
     // Log checkout response for debugging
     console.log('SumUp checkout response:', JSON.stringify(checkout))
 
-    // Create pending order (stock will be decremented after payment via webhook)
+    // Create pending order (stock is decremented once the payment is confirmed, see lib/orders/payment.ts)
     const order = await prisma.order.create({
       data: {
         userId: session.user.id,

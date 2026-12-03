@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { AnimateIn } from '@/components/layout/AnimateIn'
-import { Search, Loader2, Eye, Download, X, CheckCircle2, Clock, XCircle, ChevronDown, ShoppingBag } from 'lucide-react'
+import { Search, Loader2, Eye, Download, X, CheckCircle2, Clock, XCircle, ChevronDown, ShoppingBag, RefreshCw, CalendarDays } from 'lucide-react'
+import { isPaid } from '@/lib/orders/status'
 import { useToast } from '@/components/providers/ToastProvider'
 
 interface OrderItem {
@@ -30,29 +31,43 @@ interface Order {
   updatedAt: string
   user: { id: string; name: string | null; email: string; phone: string | null }
   address: Address | null
+  deliverySlot: { date: string; label: string | null } | null
   items: OrderItem[]
+}
+
+const REFRESH_MS = 20_000
+
+function formatSlot(slot: { date: string; label: string | null }) {
+  const d = new Date(slot.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return slot.label ? `${d} · ${slot.label}` : d
 }
 
 const STATUS_LABELS: Record<string, string> = {
   'en-cours': 'En cours',
   'terminee': 'Terminée',
   'annulee': 'Annulée',
+  'confirme': 'En cours',
 }
 
 const PAYMENT_LABELS: Record<string, string> = {
   'en-attente': 'En attente',
   'payee': 'Payée',
+  'paye': 'Payée',
+  'echec': 'Échec',
 }
 
 const STATUS_COLORS: Record<string, string> = {
   'en-cours': 'bg-orange-100 text-orange-700 border-orange-200',
   'terminee': 'bg-green-100 text-green-700 border-green-200',
   'annulee': 'bg-red-100 text-red-700 border-red-200',
+  'confirme': 'bg-orange-100 text-orange-700 border-orange-200',
 }
 
 const PAYMENT_COLORS: Record<string, string> = {
   'en-attente': 'bg-yellow-100 text-yellow-700 border-yellow-200',
   'payee': 'bg-green-100 text-green-700 border-green-200',
+  'paye': 'bg-green-100 text-green-700 border-green-200',
+  'echec': 'bg-red-100 text-red-700 border-red-200',
 }
 
 function generateCSV(order: Order): string {
@@ -69,6 +84,7 @@ function generateCSV(order: Order): string {
   rows.push(['Paiement', PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus])
   rows.push([])
 
+  if (order.deliverySlot) rows.push(['Créneau de livraison', formatSlot(order.deliverySlot)])
   if (order.address) {
     rows.push(['Adresse de livraison'])
     rows.push(['Label', order.address.label])
@@ -115,29 +131,55 @@ export default function CommandesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [paymentFilter, setPaymentFilter] = useState('payee')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null)
+  const [newIds, setNewIds] = useState<Set<string>>(new Set())
+  const knownIds = useRef<Set<string> | null>(null)
   const { showToast } = useToast()
 
-  const fetchOrders = useCallback(async () => {
-    setIsLoading(true)
+  // silent = rafraîchissement automatique en arrière-plan (pas de spinner)
+  const fetchOrders = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true)
     try {
       const params = new URLSearchParams()
       if (statusFilter !== 'all') params.set('status', statusFilter)
+      params.set('payment', paymentFilter)
       if (search) params.set('search', search)
-      const res = await fetch(`/api/admin/orders?${params}`)
+      const res = await fetch(`/api/admin/orders?${params}`, { cache: 'no-store' })
       if (res.ok) {
-        const data = await res.json()
+        const data: Order[] = await res.json()
+        // Signale les commandes payées apparues depuis le dernier chargement
+        if (silent && knownIds.current) {
+          const fresh = data.filter(o => !knownIds.current!.has(o.id) && isPaid(o.paymentStatus))
+          if (fresh.length > 0) {
+            showToast(fresh.length === 1 ? '🛒 Nouvelle commande reçue !' : `🛒 ${fresh.length} nouvelles commandes reçues !`, 'success')
+            setNewIds(prev => new Set([...prev, ...fresh.map(o => o.id)]))
+          }
+        }
+        knownIds.current = new Set(data.map(o => o.id))
         setOrders(data)
+        setLastUpdate(new Date())
       }
     } catch (e) {
-      showToast("Erreur lors du chargement des commandes", "error")
+      if (!silent) showToast("Erreur lors du chargement des commandes", "error")
     } finally {
-      setIsLoading(false)
+      if (!silent) setIsLoading(false)
     }
-  }, [search, statusFilter, showToast])
+  }, [search, statusFilter, paymentFilter, showToast])
 
   useEffect(() => {
+    knownIds.current = null
     fetchOrders()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchOrders(true)
+    }, REFRESH_MS)
+    const onFocus = () => fetchOrders(true)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [fetchOrders])
 
   const updateOrderStatus = async (orderId: string, status: string, paymentStatus?: string) => {
@@ -158,10 +200,10 @@ export default function CommandesPage() {
 
   const stats = {
     total: orders.length,
-    enCours: orders.filter(o => o.status === 'en-cours').length,
+    enCours: orders.filter(o => o.status === 'en-cours' || o.status === 'confirme').length,
     terminee: orders.filter(o => o.status === 'terminee').length,
     annulee: orders.filter(o => o.status === 'annulee').length,
-    revenue: orders.reduce((s, o) => s + o.total, 0),
+    revenue: orders.filter(o => isPaid(o.paymentStatus) && o.status !== 'annulee').reduce((s, o) => s + o.total, 0),
   }
 
   useEffect(() => {
@@ -182,7 +224,19 @@ export default function CommandesPage() {
     <div>
       <AnimateIn>
         <p className="section-eyebrow mb-2">Admin</p>
-        <h1 className="font-display text-3xl md:text-4xl text-vert mb-8">Commandes</h1>
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
+          <h1 className="font-display text-3xl md:text-4xl text-vert">Commandes</h1>
+          <button
+            onClick={() => fetchOrders(true)}
+            className="flex items-center gap-2 text-[12px] text-gris hover:text-vert transition-colors"
+            title="Actualiser"
+          >
+            <RefreshCw size={13} />
+            {lastUpdate
+              ? `Actualisé à ${lastUpdate.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · automatique toutes les 20 s`
+              : 'Actualiser'}
+          </button>
+        </div>
       </AnimateIn>
 
       {/* Stats */}
@@ -229,6 +283,19 @@ export default function CommandesPage() {
             </select>
             <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-gris pointer-events-none" />
           </div>
+          <div className="relative">
+            <select
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              className="input-field pr-10 appearance-none cursor-pointer"
+            >
+              <option value="payee">Payées</option>
+              <option value="en-attente">Paiement non finalisé</option>
+              <option value="echec">Paiement échoué</option>
+              <option value="all">Tous les paiements</option>
+            </select>
+            <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-gris pointer-events-none" />
+          </div>
         </div>
       </AnimateIn>
 
@@ -253,17 +320,30 @@ export default function CommandesPage() {
                 ))}
               </div>
 
-              <div className="divide-y divide-creme max-h-[400px] overflow-y-auto">
-                {orders.slice(0, 15).map((order) => (
-                  <div key={order.id} className="px-6 py-4 hover:bg-creme/40 transition-colors">
+              <div className="divide-y divide-creme max-h-[70vh] overflow-y-auto">
+                {orders.map((order) => (
+                  <div
+                    key={order.id}
+                    className={`px-6 py-4 hover:bg-creme/40 transition-colors ${newIds.has(order.id) ? 'bg-green-50' : ''}`}
+                  >
                     {/* Desktop row */}
                     <div className="hidden md:grid grid-cols-[1.5fr_1.5fr_1fr_80px_90px_100px_60px] items-center gap-4">
                       <div>
-                        <p className="font-mono text-[13px] text-vert font-medium">{order.id.slice(0, 8)}...</p>
+                        <p className="font-mono text-[13px] text-vert font-medium">
+                          {order.id.slice(0, 8)}...
+                          {newIds.has(order.id) && <span className="ml-2 text-[9px] font-sans font-bold uppercase bg-green-600 text-white px-1.5 py-0.5 rounded">Nouveau</span>}
+                        </p>
                         <p className="text-[11px] text-gris mt-0.5">{order.user.email}</p>
                       </div>
                       <p className="text-[13px] text-texte truncate">{order.user.name || 'Client'}</p>
-                      <p className="text-[12px] text-gris">{new Date(order.createdAt).toLocaleDateString('fr-FR')}</p>
+                      <div>
+                        <p className="text-[12px] text-gris">{new Date(order.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
+                        {!isPaid(order.paymentStatus) && (
+                          <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border ${PAYMENT_COLORS[order.paymentStatus] || ''}`}>
+                            {PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus}
+                          </span>
+                        )}
+                      </div>
                       <p className="font-display text-[14px] text-vert text-center">{order.items.length}</p>
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border text-center ${STATUS_COLORS[order.status]}`}>
                         {STATUS_LABELS[order.status]}
@@ -282,6 +362,12 @@ export default function CommandesPage() {
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border ${STATUS_COLORS[order.status]}`}>
                             {STATUS_LABELS[order.status]}
                           </span>
+                          {newIds.has(order.id) && <span className="text-[9px] font-bold uppercase bg-green-600 text-white px-1.5 py-0.5 rounded">Nouveau</span>}
+                          {!isPaid(order.paymentStatus) && (
+                            <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border ${PAYMENT_COLORS[order.paymentStatus] || ''}`}>
+                              {PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[12px] text-gris truncate">{order.user.name || order.user.email}</p>
                         <p className="text-[11px] text-gris/60 mt-0.5">{new Date(order.createdAt).toLocaleDateString('fr-FR')}</p>
@@ -353,6 +439,12 @@ export default function CommandesPage() {
                       <p className="text-sm font-medium text-vert">{selectedOrder.address.label}</p>
                       <p className="text-xs text-gris">{selectedOrder.address.street}</p>
                       <p className="text-xs text-gris">{selectedOrder.address.city}{selectedOrder.address.zipCode ? `, ${selectedOrder.address.zipCode}` : ''}</p>
+                      {selectedOrder.deliverySlot && (
+                        <p className="text-xs text-vert font-medium mt-2 flex items-center gap-1.5">
+                          <CalendarDays size={12} />
+                          {formatSlot(selectedOrder.deliverySlot)}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -419,7 +511,7 @@ export default function CommandesPage() {
                           key={p}
                           onClick={() => updateOrderStatus(selectedOrder.id, selectedOrder.status, p)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
-                            selectedOrder.paymentStatus === p
+                            (selectedOrder.paymentStatus === p || (p === 'payee' && isPaid(selectedOrder.paymentStatus)))
                               ? PAYMENT_COLORS[p] + ' border-current'
                               : 'border-creme-dark text-gris hover:border-vert hover:text-vert'
                           }`}
