@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/auth/prisma";
+import { isSlotBookable } from "@/lib/delivery-slots";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,9 @@ export async function GET() {
       maxCapacity: slot.maxCapacity,
       booked: slot._count.orders,
       remaining: slot.maxCapacity - slot._count.orders,
-    })).filter((s) => s.remaining > 0);
+    }))
+      // Pas de créneau le jour même : commandes closes la veille à 23h59
+      .filter((s) => s.remaining > 0 && isSlotBookable(s.date));
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (error) {
