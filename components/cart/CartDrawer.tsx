@@ -40,6 +40,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
   return (
     <div
+      data-lenis-prevent
       className={clsx(
         "fixed inset-0 z-100 flex justify-end",
         isOpen ? "pointer-events-auto" : "pointer-events-none",

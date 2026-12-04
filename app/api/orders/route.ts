@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/auth/prisma'
 import { SumUp } from '@sumup/sdk'
+import { isSlotBookable } from '@/lib/delivery-slots'
 import { areOrdersOpen, ORDERS_CLOSED_MESSAGE } from '@/lib/orders-opening'
 
 const sumupClient = new SumUp({
@@ -40,6 +41,12 @@ export async function POST(req: NextRequest) {
       });
       if (!slot || !slot.isActive) {
         return NextResponse.json({ error: "Créneau de livraison indisponible" }, { status: 400 });
+      }
+      if (!isSlotBookable(slot.date)) {
+        return NextResponse.json(
+          { error: "Les commandes pour ce créneau sont closes (jusqu'à la veille 23h59). Choisissez un autre créneau." },
+          { status: 400 },
+        );
       }
       if (slot._count.orders >= slot.maxCapacity) {
         return NextResponse.json({ error: "Ce créneau est complet" }, { status: 400 });

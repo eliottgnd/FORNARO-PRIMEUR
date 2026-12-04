@@ -398,7 +398,7 @@ export default function Stocks() {
       </AnimateIn>
 
       {deleteConfirmId && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
+        <div data-lenis-prevent className="fixed inset-0 z-[60] flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-creme-dark overflow-hidden">
             <div className="p-6 text-center">
               <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -429,7 +429,7 @@ export default function Stocks() {
       )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-vert/20 backdrop-blur-md p-4" onClick={() => setIsModalOpen(false)}>
+        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-vert/20 backdrop-blur-md p-4" onClick={() => setIsModalOpen(false)}>
           <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-creme-dark flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
             {/* Header */}
             <div className="px-6 py-5 border-b border-creme-dark flex items-center justify-between shrink-0 bg-gradient-to-r from-creme to-white rounded-t-3xl">

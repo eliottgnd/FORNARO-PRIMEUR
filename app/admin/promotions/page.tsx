@@ -497,7 +497,7 @@ export default function Promotions() {
 
       {/* Modal Promotion */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
+        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-creme-dark">
             <div className="px-6 py-4 border-b border-creme-dark flex items-center justify-between bg-creme/30">
               <h2 className="font-display text-xl text-vert">
@@ -649,7 +649,7 @@ export default function Promotions() {
 
       {/* Modal Code Promo */}
       {isCodeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
+        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-creme-dark">
             <div className="px-6 py-4 border-b border-creme-dark flex items-center justify-between bg-creme/30">
               <h2 className="font-display text-xl text-vert">Nouveau code promo</h2>
