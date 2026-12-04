@@ -281,7 +281,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm">
+    <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/50 backdrop-blur-sm">
       <div
         className="relative w-full max-w-md p-6 bg-blanc rounded-3xl shadow-xl border border-creme-dark transition-all duration-300 ease-in-out overflow-hidden"
         style={{ minHeight: view === "signup" && !successMessage ? "680px" : view === "reset" ? "600px" : "420px" }}

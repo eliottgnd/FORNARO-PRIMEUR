@@ -237,7 +237,7 @@ export default function Creneaux() {
 
       {/* Modal création */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/60 backdrop-blur-sm p-4">
+        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-blanc/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-creme-dark">
             <div className="px-6 py-4 border-b border-creme-dark bg-creme/30 rounded-t-3xl flex items-center justify-between">
               <h2 className="font-display text-xl text-vert">Nouveau créneau</h2>

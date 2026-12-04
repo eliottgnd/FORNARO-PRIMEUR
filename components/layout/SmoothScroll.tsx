@@ -81,29 +81,14 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const handleTouchStart = (e: TouchEvent) => {
-        const target = e.target as HTMLElement | null
-        if (!target) return
-        if (isScrollable(target)) {
-          if (lenisRef.current) {
-            lenisRef.current.stop()
-          }
-        }
-      }
-
-      const handleTouchEnd = () => {
-        if (lenisRef.current) {
-          lenisRef.current.start()
-        }
-      }
+      // Au doigt, Lenis laisse le défilement natif (syncTouch désactivé) : rien à intercepter.
+      // Ne jamais appeler lenis.stop() ici : un Lenis arrêté bloque tout défilement tactile de la page.
 
       document.addEventListener('wheel', handleWheel, { capture: true, passive: false })
-      document.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true })
 
       // Store cleanup for these listeners
       ;(lenis as any).__cleanupWheel = () => {
         document.removeEventListener('wheel', handleWheel, { capture: true })
-        document.removeEventListener('touchstart', handleTouchStart, { capture: true })
       }
 
       const rafCallback = (time: number) => {
